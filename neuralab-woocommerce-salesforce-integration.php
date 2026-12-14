@@ -9,7 +9,7 @@
 * Developer: dan.blaker@openup.org
 * Text Domain: woocommerce-integration-nwsi
 *
-* WC requires at least: 3.3
+* WC requires at least: 4.0
 * WC tested up to: 3.3.4
 *
 * License: MIT
@@ -105,6 +105,7 @@ if ( nwsi_is_woocommerce_active() ) {
         // add_action( "woocommerce_checkout_order_processed", array( $this, "process_order" ), 10, 1 );
         //add_action( "woocommerce_thankyou", array( $this, "process_order" ), 90, 1 );
         add_action( "woocommerce_payment_complete", array( $this, "process_order" ), 90, 1 );
+        add_action( NWSI_Salesforce_Worker::ORDER_SYNC_HOOK, array( $this->worker, "handle_order" ), 10, 1 );
       }
 
       /** 

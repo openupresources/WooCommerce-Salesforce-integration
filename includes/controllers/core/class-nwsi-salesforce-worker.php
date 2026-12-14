@@ -3,25 +3,21 @@ if ( !defined( "ABSPATH" ) ) {
   exit;
 }
 
-if ( !class_exists( "WP_Async_Request" ) ) {
-  require_once( NWSI_DIR_PATH . "includes/libs/wp-background-processing/wp-async-request.php" );
-}
-
 if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
-  class NWSI_Salesforce_Worker extends WP_Async_Request {
+  class NWSI_Salesforce_Worker {
+
+    /**
+     * Action Scheduler hook that runs the order sync.
+     */
+    const ORDER_SYNC_HOOK = "nwsi_process_wc_order";
 
     private $db;
     private $sf;
-
-    protected $prefix = "nwsi";
-    protected $action = "process_wc_order";
 
     /**
     * Class constructor
     */
     public function __construct() {
-      parent::__construct();
-
       require_once( NWSI_DIR_PATH . "includes/models/class-nwsi-order-model.php" );
       require_once( NWSI_DIR_PATH . "includes/models/class-nwsi-order-item-model.php" );
       require_once( NWSI_DIR_PATH . "includes/models/class-nwsi-product-model.php" );
@@ -32,25 +28,11 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
     }
 
     /**
-    * Init async order processing procedure
+    * Queue the order for async processing with Action Scheduler
     * @param int $order_id
     */
     public function process_order( $order_id ) {
-      $this->data( array( "order_id" => $order_id ) );
-      $this->dispatch();
-    }
-    /**
-    * Extract order id from $_POST, process order and send data to Salesforce
-    * @override
-    */
-    // protected function handle() {
-    public function handle() {
-      if ( array_key_exists( "order_id", $_POST ) && !empty( $_POST["order_id"] ) ) {
-        $order_id = $_POST["order_id"];
-      } else {
-        return;
-      }
-      $this->handle_order( $order_id );
+      as_enqueue_async_action( self::ORDER_SYNC_HOOK, array( (int) $order_id ), "nwsi", true );
     }
 
     /**
