@@ -1,12 +1,12 @@
 <?php
 /**
-* Plugin Name: Hujjat WooCommerce SalesForce Integration
-* Plugin URI: https://github.com/ksimc/WooCommerce-Salesforce-integration
+* Plugin Name: Open Up WooCommerce SalesForce Integration
+* Plugin URI: https://github.com/openupresources/WooCommerce-Salesforce-integration
 * Description: Syncing engine for all sort of datasets and configurations.
 * Version: 0.9.3
-* Author: Ali Panju (forked from Neuralab)
-* Author URI: https://neuralab.net
-* Developer: ali@panju.com
+* Author: Open Up Resources (forked from Neuralab)
+* Author URI: https://openupresources.org
+* Developer: dan.blaker@openup.org
 * Text Domain: woocommerce-integration-nwsi
 *
 * WC requires at least: 3.3
@@ -43,7 +43,7 @@ if ( !function_exists( "nwsi_admin_notice_missing_woocommerce" ) ) {
     if( $current_screen->parent_base === "plugins" ) {
       ?>
       <div class="notice notice-error">
-        <p><?php _e( "Please install and activate <a href='https://woocommerce.com/' target='_blank'>WooCommerce</a> before activating the Neuralab WooCommerce SalesForce Integration plugin!", "woocommerce-integration-nwsi" ); ?></p>
+        <p><?php _e( "Please install and activate <a href='https://woocommerce.com/' target='_blank'>WooCommerce</a> before activating the Open Up WooCommerce SalesForce Integration plugin!", "woocommerce-integration-nwsi" ); ?></p>
       </div>
       <?php
     }
