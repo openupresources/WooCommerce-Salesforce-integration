@@ -77,11 +77,6 @@ if ( nwsi_is_woocommerce_active() ) {
       private $worker;
 
       /**
-       * @var HUJJAT_Account_Async_Worker
-       */
-      private $hujjat_account_async_worker;
-
-      /**
        * Class constructor, initialize essential classes and hooks.
        */
       protected function __construct() {
@@ -89,7 +84,6 @@ if ( nwsi_is_woocommerce_active() ) {
 
         require_once( "includes/controllers/core/class-nwsi-salesforce-object-manager.php" );
         require_once( "includes/controllers/core/class-nwsi-salesforce-worker.php" );
-        require_once( "includes/controllers/hujjat/class-hujjat-account-async-worker.php");
         require_once( "includes/controllers/utilites/class-nwsi-utility.php" );
         require_once( "includes/views/class-nwsi-settings.php" );
 
@@ -111,8 +105,6 @@ if ( nwsi_is_woocommerce_active() ) {
         // add_action( "woocommerce_checkout_order_processed", array( $this, "process_order" ), 10, 1 );
         //add_action( "woocommerce_thankyou", array( $this, "process_order" ), 90, 1 );
         add_action( "woocommerce_payment_complete", array( $this, "process_order" ), 90, 1 );
-
-        $this->hujjat_account_async_worker = new HUJJAT_Account_Async_Worker();
       }
 
       /** 
@@ -144,12 +136,6 @@ if ( nwsi_is_woocommerce_active() ) {
         if ( !empty( get_option( "woocommerce_nwsi_automatic_order_sync" ) ) ) {
           $this->worker->process_order( $order_id );
         }
-      }
-
-      public function get_sf_payments_for_user( $user_id ) {
-        // could do user type check here?
-        // returns payment list/array to be rendered by the view
-        return $this->worker->get_sf_payments_for_user($user_id);
       }
 
       public function should_include_order_keys_from_database() {
