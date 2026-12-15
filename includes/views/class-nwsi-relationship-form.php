@@ -112,8 +112,8 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
       ?>
       <table class="form-table" id="nwsi-new-relationship-form" >
         <thead>
-          <th id="nwsi-from-object"><?php _e( $to_label, "woocommerce-integration-nwsi" ); ?> (Salesforce)</th>
-          <th id="nwsi-to-object"><?php _e( $from_label, "woocommerce-integration-nwsi" ); ?> (WooCommerce)</th>
+          <th id="nwsi-from-object"><?php echo esc_html( $to_label ); ?> (Salesforce)</th>
+          <th id="nwsi-to-object"><?php echo esc_html( $from_label ); ?> (WooCommerce)</th>
         </thead>
         <tbody>
         <?php $i = 0; ?>
@@ -131,8 +131,7 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
             <td scope="row" class="titledesc">
               <?php
               // input labels
-              $label_text = $sf_field["label"] . " (";
-              $label_text .= $sf_field["type"] .  ")";
+              $label_text = esc_html( $sf_field["label"] . " (" . $sf_field["type"] . ")" );
 
               $required = false;
               if ( !$sf_field["nillable"] && !$sf_field["defaultedOnCreate"] ) {
@@ -140,8 +139,8 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
                 $required = true;
               }
               ?>
-              <label for="<?php echo "wcField-" . $i ?>"><?php echo $label_text; ?></label>
-              <input type="hidden" name="<?php echo "sfField-" . $i; ?>" value="<?php echo $sf_field["name"]; ?>" />
+              <label for="<?php echo esc_attr( "wcField-" . $i ); ?>"><?php echo $label_text; ?></label>
+              <input type="hidden" name="<?php echo esc_attr( "sfField-" . $i ); ?>" value="<?php echo esc_attr( $sf_field["name"] ); ?>" />
             </td>
             <td class="forminp">
               <?php
@@ -180,7 +179,7 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
                 }
               }
               ?>
-              <input type="hidden" name="<?php echo "wcField-" . $i . "-type"; ?>" value="<?php echo $sf_field["type"]; ?>" />
+              <input type="hidden" name="<?php echo esc_attr( "wcField-" . $i . "-type" ); ?>" value="<?php echo esc_attr( $sf_field["type"] ); ?>" />
               <?php
               if ( empty( $sf_field["picklistValues"] ) ) {
 
@@ -190,17 +189,17 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
                   $input_type = ( $type == "double" ) ? "number" : "text";
                   ?>
                   <br/>
-                  <input type="<?php echo $input_type; ?>" name="<?php echo "wcField-" . $i . "-custom"; ?>" value="<?php echo $value ?>" />
+                  <input type="<?php echo esc_attr( $input_type ); ?>" name="<?php echo esc_attr( "wcField-" . $i . "-custom" ); ?>" value="<?php echo esc_attr( $value ); ?>" />
                   <?php
                 }
 
                 ?>
-                <input type="hidden" name="<?php echo "wcField-" . $i . "-source"; ?>" value="<?php echo $source; ?>" />
+                <input type="hidden" name="<?php echo esc_attr( "wcField-" . $i . "-source" ); ?>" value="<?php echo esc_attr( $source ); ?>" />
                 <?php
               } else {
                 echo $this->generate_sf_picklist_select_element( $sf_field["picklistValues"], "wcField-" . $i, $selected, $required );
                 ?>
-                <input type="hidden" name="<?php echo "wcField-" . $i . "-source"; ?>" value="sf-picklist" />
+                <input type="hidden" name="<?php echo esc_attr( "wcField-" . $i . "-source" ); ?>" value="sf-picklist" />
                 <?php
               }
               ?>
@@ -211,7 +210,7 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
         <?php $numOfFields = $i; ?>
         </tbody>
       </table>
-      <input type="hidden" name="numOfFields" value="<?php echo $numOfFields; ?>" />
+      <input type="hidden" name="numOfFields" value="<?php echo esc_attr( $numOfFields ); ?>" />
       <?php
     }
 
@@ -265,14 +264,14 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
         $class .= "hidden";
       }
       ?>
-      <select class="<?php echo $class; ?>" name="<?php echo $name; ?>">
+      <select class="<?php echo esc_attr( $class ); ?>" name="<?php echo esc_attr( $name ); ?>">
         <?php foreach( $sf_objects as $sf_object ): ?>
           <option
           <?php if ( $selected_id == $sf_object["id"] ): ?>
             selected
             <?php $is_selected = true; ?>
           <?php endif; ?>
-          value="<?php echo $sf_object["name"] . "|" . $sf_object["label"] ."|" . $sf_object["id"]; ?>"><?php echo $sf_object["label"] . " (" . $sf_object["id"] . ")"; ?>
+          value="<?php echo esc_attr( $sf_object["name"] . "|" . $sf_object["label"] . "|" . $sf_object["id"] ); ?>"><?php echo esc_html( $sf_object["label"] . " (" . $sf_object["id"] . ")" ); ?>
           </option>
         <?php endforeach; ?>
       </select>
@@ -332,7 +331,7 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
           <tbody>
             <?php foreach( $required_sf_objects as $required_sf_object ): ?>
               <tr>
-                <td><input name="requiredSfObjectIsActive-<?php echo $counter; ?>" type="checkbox" checked></td>
+                <td><input name="requiredSfObjectIsActive-<?php echo esc_attr( $counter ); ?>" type="checkbox" checked></td>
                 <td>
                 <?php
                   $this->display_required_objects_select_element( "requiredSfObject-" . $counter, $sf_objects, $required_sf_object->name, $required_sf_object->id );
@@ -405,11 +404,11 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
      * @return string
      */
     private function generate_option_element( string $name, string $value, bool $is_selected = false ) {
-      $option_element = "<option value='" . $value . "'";
+      $option_element = "<option value='" . esc_attr( $value ) . "'";
       if ( $is_selected ) {
         $option_element .= " selected ";
       }
-      return $option_element . ">" . $name . "</option>";
+      return $option_element . ">" . esc_html( $name ) . "</option>";
     }
 
     /**
@@ -428,7 +427,7 @@ if ( !class_exists( "NWSI_Relationships_Form" ) ) {
       if ( $required ) {
         $select_element .= " required ";
       }
-      $select_element .= " id='" . $name . "' name='". $name . "' >";
+      $select_element .= " id='" . esc_attr( $name ) . "' name='" . esc_attr( $name ) . "' >";
       $select_element .= "<option value=''>None</option>";
 
       if ( !empty( $type ) ) {

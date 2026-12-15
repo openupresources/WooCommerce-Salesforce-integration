@@ -129,7 +129,7 @@ if ( !class_exists( "NWSI_Relationships_Table" ) ) {
      */
     protected function column_cb( $item ) {
       return sprintf(
-        '<input type="checkbox" name="bulk[]" value="%s" />', $item["id"]
+        '<input type="checkbox" name="bulk[]" value="%s" />', esc_attr( $item["id"] )
       );
     }
 

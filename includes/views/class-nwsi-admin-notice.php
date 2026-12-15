@@ -56,8 +56,8 @@ if ( !class_exists( "NWSI_Admin_Notice" ) ) {
     */
     private function display_admin_notice( $status, $type ) {
       ?>
-      <div class="notice notice-<?php echo $type; ?> is-dismissible">
-        <p><?php _e( $status, "woocommerce-integration-nwsi" ); ?></p>
+      <div class="notice notice-<?php echo esc_attr( $type ); ?> is-dismissible">
+        <p><?php echo esc_html__( $status, "woocommerce-integration-nwsi" ); ?></p>
       </div>
       <?php
     }

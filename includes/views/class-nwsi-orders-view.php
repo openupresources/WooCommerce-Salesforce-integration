@@ -78,7 +78,7 @@ if ( !class_exists( "NWSI_Orders_View" ) ) {
         if ( empty( $status ) ) {
           echo "none";
         } else {
-          echo $status;
+          echo esc_html( $status );
         }
       }
     }
@@ -107,7 +107,7 @@ if ( !class_exists( "NWSI_Orders_View" ) ) {
       if ( empty( $status ) ) {
         $status = "none";
       }
-      echo "<span class='nwsi-sf-sync-metabox-column-name'>" . __( "Status", "woocommerce-integration-nwsi" ) . ":</span> " . $status . "<br/>";
+      echo "<span class='nwsi-sf-sync-metabox-column-name'>" . esc_html__( "Status", "woocommerce-integration-nwsi" ) . ":</span> " . esc_html( $status ) . "<br/>";
 
       if ( $status == "failed" ) {
         $error_messages_txt = "";
@@ -123,13 +123,13 @@ if ( !class_exists( "NWSI_Orders_View" ) ) {
           $error_messages_txt = "";
         }
 
-        echo "<span class='nwsi-sf-sync-metabox-column-name'>" . __( "Error message", "woocommerce-integration-nwsi" ) . ":</span> " . "<br/>";
-        echo "<textarea style='width:100%;min-height:200px;'>" . $error_messages_txt . "</textarea>";
+        echo "<span class='nwsi-sf-sync-metabox-column-name'>" . esc_html__( "Error message", "woocommerce-integration-nwsi" ) . ":</span> " . "<br/>";
+        echo "<textarea style='width:100%;min-height:200px;'>" . esc_textarea( $error_messages_txt ) . "</textarea>";
       }
 
       wp_nonce_field( "nwsi_sync_product", "nwsi_sync_product_nonce" );
       echo "<br/>";
-      echo "<input type='submit' name='salesforce_sync_request' class='button button-primary' value='" . __( "Save and sync order", "woocommerce-integration-nwsi" ) . "' />";
+      echo "<input type='submit' name='salesforce_sync_request' class='button button-primary' value='" . esc_attr__( "Save and sync order", "woocommerce-integration-nwsi" ) . "' />";
     }
 
   }

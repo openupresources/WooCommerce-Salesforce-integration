@@ -268,7 +268,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
               <select id="nwsi-rel-to-sf">
                 <?php foreach( $sf_objects["sobjects"] as $sf_object ): ?>
                   <?php if( !$sf_object["deprecatedAndHidden"] && $sf_object["createable"] && $sf_object["updateable"] && $sf_object["deletable"] ): ?>
-                    <option value="<?php echo $sf_object["name"]; ?>"><?php echo $sf_object["label"] . " (" . $sf_object["keyPrefix"] . ")"; ?></option>
+                    <option value="<?php echo esc_attr( $sf_object["name"] ); ?>"><?php echo esc_html( $sf_object["label"] . " (" . $sf_object["keyPrefix"] . ")" ); ?></option>
                   <?php endif; ?>
                 <?php endforeach; ?>
               </select>
@@ -348,10 +348,8 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           $temp["date-created"] = date( $date_time_format, strtotime( $relationship->date_created ) );
           $temp["date-updated"] = date( $date_time_format, strtotime( $relationship->date_updated ) );
           $temp["active"]       = ( intval( $relationship->active ) == 1 ) ? "Yes" : ((intval( $relationship->active ) == 2) ? "Read-only" : "No" );
-          $temp["relationship"] = "<a href='" . admin_url("admin.php", "https")
-          . "?page=wc-settings&tab=integration&section=nwsi"
-          . "&rel=existing&key=" . $relationship->hash_key . "'>" . "<b>"
-          . $relationship->to_object_label . " - " . $relationship->from_object_label . "</b> </a>";
+          $temp["relationship"] = "<a href='" . esc_url( add_query_arg( array( "rel" => "existing", "key" => $relationship->hash_key ), $this->get_settings_url() ) ) . "'>" . "<b>"
+          . esc_html( $relationship->to_object_label . " - " . $relationship->from_object_label ) . "</b> </a>";
 
           array_push( $data, $temp );
         }
@@ -427,7 +425,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           <td class="forminp">
             <fieldset>
               <legend class="screen-reader-text"><span><?php _e( "Login URL", "woocommerce-integration-nwsi" ); ?></span></legend>
-              <input class="input-text regular-input" id="woocommerce_nwsi_login_url" name="woocommerce_nwsi_login_url" type="text" value="<?php echo $login_url; ?>" >
+              <input class="input-text regular-input" id="woocommerce_nwsi_login_url" name="woocommerce_nwsi_login_url" type="text" value="<?php echo esc_attr( $login_url ); ?>" >
             </fieldset>
           </td>
         </tr>
@@ -438,7 +436,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           <td class="forminp">
             <fieldset>
               <legend class="screen-reader-text"><span><?php _e( "Callback URL", "woocommerce-integration-nwsi" ); ?></span></legend>
-              <input class="input-text regular-input" id="woocommerce_nwsi_callback_url" type="text" disabled value="<?php echo admin_url(esc_attr__("admin.php?page=wc-settings&tab=integration&section=nwsi"), "https"); ?>" >
+              <input class="input-text regular-input" id="woocommerce_nwsi_callback_url" type="text" disabled value="<?php echo esc_attr( $this->get_settings_url() ); ?>" >
             </fieldset>
           </td>
         </tr>
