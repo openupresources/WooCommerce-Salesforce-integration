@@ -70,8 +70,14 @@ if ( !class_exists( "NWSI_Settings" ) ) {
      * Process GET and POST requests.
      */
     private function process_requests() {
+      // WooCommerce constructs integrations on every request, so only act on
+      // requests to this plugin's settings section from a shop manager.
+      if ( !$this->is_settings_request() ) {
+        return;
+      }
+
       if ( !array_key_exists( "rel", $_GET ) ) {
-        
+
         if ( !empty( $_POST["save"] ) ) {
 
           if ( array_key_exists( "woocommerce_nwsi_consumer_secret", $_POST )
@@ -117,6 +123,21 @@ if ( !class_exists( "NWSI_Settings" ) ) {
 
         header( "Location: " . $redirect_uri );
       }
+    }
+
+    /**
+     * Return true if the current request is for this plugin's settings section
+     * and the user may manage WooCommerce.
+     *
+     * @return boolean
+     */
+    private function is_settings_request() {
+      return is_admin()
+        && isset( $_GET["page"], $_GET["tab"], $_GET["section"] )
+        && $_GET["page"] === "wc-settings"
+        && $_GET["tab"] === "integration"
+        && $_GET["section"] === $this->id
+        && current_user_can( "manage_woocommerce" );
     }
 
     /**
