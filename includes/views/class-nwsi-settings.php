@@ -172,12 +172,13 @@ if ( !class_exists( "NWSI_Settings" ) ) {
       }
       // update login url
       if ( !empty( $data["woocommerce_nwsi_login_url"] ) ) {
-        $login_url = $data["woocommerce_nwsi_login_url"];
-        if ( substr( $login_url, -1 ) === "/" ) {
-          $login_url = esc_attr__( rtrim( trim( $login_url ), "/" ) );
+        $login_url = rtrim( trim( $data["woocommerce_nwsi_login_url"] ), "/" );
+        if ( NWSI_Salesforce_Token_Manager::is_salesforce_url( $login_url ) ) {
+          $this->sf->set_login_uri( $login_url );
+          update_option( "woocommerce_nwsi_login_url", $login_url );
+        } else {
+          add_action( "admin_notices", array( $this->admin_notice, "display_login_url_error" ) );
         }
-        $this->sf->set_login_uri( $login_url );
-        update_option( "woocommerce_nwsi_login_url", $login_url );
       }
     }
 

@@ -112,6 +112,13 @@ if ( !class_exists( "NWSI_Admin_Notice" ) ) {
     }
 
     /**
+    * Admin notice HTML for a login URL that is not a Salesforce address
+    */
+    public function display_login_url_error() {
+      $this->display_admin_notice( "Login URL must be an https Salesforce address, such as https://login.salesforce.com. It was not saved.", "error" );
+    }
+
+    /**
     * Admin notice HTML for failed response to access token request
     */
     public function display_token_url_call_error() {
