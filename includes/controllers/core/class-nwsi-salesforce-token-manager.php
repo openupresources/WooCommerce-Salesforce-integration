@@ -218,6 +218,21 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
     }
 
     /**
+     * Return the value as a quoted SOQL string literal, escaping the
+     * characters SOQL treats specially inside quotes.
+     * @param string $str
+     * @return string
+     */
+    protected function soql_quote( string $str ) {
+      $escaped = str_replace(
+        array( "\\", "'", "\"", "\n", "\r", "\t", "\x08", "\f" ),
+        array( "\\\\", "\\'", "\\\"", "\\n", "\\r", "\\t", "\\b", "\\f" ),
+        $str
+      );
+      return "'" . $escaped . "'";
+    }
+
+    /**
      * Return true if it has access token. Doesn't mean that it's valid.
      * @return boolean
      */
