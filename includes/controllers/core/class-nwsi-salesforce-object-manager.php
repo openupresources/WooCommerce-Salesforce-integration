@@ -143,6 +143,12 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
           continue;
         }
 
+        // field names come from relationship settings; reject anything that
+        // is not a plain Salesforce API name
+        if ( !preg_match( "/^[A-Za-z0-9_]+$/", (string) $key ) ) {
+          continue;
+        }
+
         if ( !empty( $where_query_part ) ) {
           $where_query_part .= " AND ";
         }
@@ -150,7 +156,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
         if ( is_numeric( $val ) ) {
           $where_query_part .= $key . "=" . $val;
         } else {
-          $where_query_part .= $key . "='" . $val . "'";
+          $where_query_part .= $key . "=" . $this->soql_quote( (string) $val );
         }
       }
       $query .= $where_query_part;
@@ -348,7 +354,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
      * @param string $order_id
      */
      private function delete_orders_items( $order_id ) {
-       $query = "SELECT Id FROM OrderItem WHERE OrderId='" . $order_id . "'";
+       $query = "SELECT Id FROM OrderItem WHERE OrderId=" . $this->soql_quote( (string) $order_id );
 
        $url = $this->instance_url . "/services/data/" . $this->api_version . "/query?q=" . urlencode( $query );
        $order_items_response = $this->get_response( $url );

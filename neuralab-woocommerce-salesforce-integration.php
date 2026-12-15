@@ -152,7 +152,7 @@ if ( nwsi_is_woocommerce_active() ) {
         }
 
         NWSI_Main::define_plugin_constants();
-        update_option( "woocommerce_nwsi_login_url", "https://login.salesforce.com" );
+        add_option( "woocommerce_nwsi_login_url", "https://login.salesforce.com" );
 
         require_once( "includes/controllers/core/class-nwsi-db.php" );
         $db = new NWSI_DB();
@@ -175,16 +175,6 @@ if ( nwsi_is_woocommerce_active() ) {
 
         // make new endpoints available
         flush_rewrite_rules();
-      }
-
-      public static function deactivate() {
-        delete_option( "woocommerce_nwsi_settings" );
-        delete_option( "woocommerce_nwsi_access_token" );
-        delete_option( "woocommerce_nwsi_refresh_token" );
-        delete_option( "woocommerce_nwsi_instance_url" );
-        delete_option( "woocommerce_nwsi_automatic_order_sync" );
-        delete_option( "woocommerce_nwsi_connection_hash" );
-        delete_option( "woocommerce_nwsi_login_url" );
       }
 
       /**
@@ -254,9 +244,6 @@ if ( nwsi_is_woocommerce_active() ) {
 
   register_activation_hook( __FILE__, array( "NWSI_Main", "install" ) );
   register_uninstall_hook( __FILE__, array( "NWSI_Main", "uninstall" ) );
-
-  // plugin deactivation
-  register_deactivation_hook( __FILE__, array( "NWSI_Main", "deactivate" ) );
 
   add_action( "plugins_loaded", array( "NWSI_Main", "get_instance" ), 0 );
 } else {

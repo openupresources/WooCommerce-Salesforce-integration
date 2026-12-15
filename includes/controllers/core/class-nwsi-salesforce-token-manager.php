@@ -9,6 +9,16 @@ if ( !class_exists( "NWSI_Salesforce" ) ) {
 if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
   class NWSI_Salesforce_Token_Manager extends NWSI_Salesforce {
 
+    /**
+     * Nonce action passed through the OAuth flow as the state parameter.
+     */
+    const OAUTH_STATE_ACTION = "nwsi_salesforce_oauth";
+
+    /**
+     * Login URL used when the stored one is missing or not a Salesforce address.
+     */
+    const DEFAULT_LOGIN_URI = "https://login.salesforce.com";
+
     protected $refresh_token;
     protected $instance_url;
     protected $consumer_key;
@@ -24,7 +34,10 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
      */
     public function __construct() {
 
-      $this->login_uri = get_option("woocommerce_nwsi_login_url");
+      $this->login_uri = get_option( "woocommerce_nwsi_login_url" );
+      if ( !self::is_salesforce_url( $this->login_uri ) ) {
+        $this->login_uri = self::DEFAULT_LOGIN_URI;
+      }
 
       require_once ( NWSI_DIR_PATH . "includes/controllers/utilites/class-nwsi-cryptor.php" );
       $this->cryptor = new NWSI_Cryptor();
@@ -33,6 +46,9 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
       $this->access_token   = $this->load_access_token();
       $this->refresh_token  = $this->load_refresh_token();
       $this->instance_url   = get_option( "woocommerce_nwsi_instance_url" );
+      if ( !self::is_salesforce_url( $this->instance_url ) ) {
+        $this->instance_url = "";
+      }
 
 
       $settings = get_option( "woocommerce_nwsi_settings", null );
@@ -55,7 +71,7 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
       $url = $this->login_uri . "/services/oauth2/token";
       $response = $this->get_response( $url, false, "post", $params );
       if ( !isset( $response["access_token"] ) || empty( $response["access_token"] )
-      || !isset( $response["instance_url"] ) || empty( $response["instance_url"] ) ) {
+      || !isset( $response["instance_url"] ) || !self::is_salesforce_url( $response["instance_url"] ) ) {
         return false;
       }
 
@@ -77,10 +93,10 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
     public function get_access_token( $code ) {
       $url = $this->login_uri . "/services/oauth2/token";
 
-      $params = "code=" . $code
+      $params = "code=" . urlencode( $code )
       . "&grant_type=authorization_code"
-      . "&client_id=" . $this->consumer_key
-      . "&client_secret=" . $this->consumer_secret
+      . "&client_id=" . urlencode( $this->consumer_key )
+      . "&client_secret=" . urlencode( $this->consumer_secret )
       . "&redirect_uri=" . urlencode( $this->redirect_uri );
 
       $response = $this->get_response( $url, false, "get", $params );
@@ -89,7 +105,7 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
         return "access_token_error";
       }
 
-      if ( !isset( $response["instance_url"] ) || empty( $response["instance_url"] ) ) {
+      if ( !isset( $response["instance_url"] ) || !self::is_salesforce_url( $response["instance_url"] ) ) {
         return "instance_url_error";
       }
 
@@ -130,9 +146,30 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
      * @param string $login_uri
      */
     public function set_login_uri( $login_uri ) {
-      if ( !empty( $login_uri ) && is_string( $login_uri ) ) {
+      if ( self::is_salesforce_url( $login_uri ) ) {
         $this->login_uri = $login_uri;
       }
+    }
+
+    /**
+     * Return true if the URL is an https URL on a Salesforce domain, such as
+     * login.salesforce.com, test.salesforce.com or a My Domain host.
+     *
+     * @param mixed $url
+     * @return boolean
+     */
+    public static function is_salesforce_url( $url ) {
+      if ( empty( $url ) || !is_string( $url ) ) {
+        return false;
+      }
+      $parts = wp_parse_url( $url );
+      if ( empty( $parts["scheme"] ) || empty( $parts["host"] ) || isset( $parts["user"] ) || isset( $parts["pass"] ) || isset( $parts["port"] ) ) {
+        return false;
+      }
+      $host = strtolower( $parts["host"] );
+
+      return strtolower( $parts["scheme"] ) === "https"
+        && ( $host === "salesforce.com" || substr( $host, -strlen( ".salesforce.com" ) ) === ".salesforce.com" );
     }
 
     /**
@@ -160,7 +197,8 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
     private function get_oauth_url( $consumer_key ) {
       return $this->login_uri
         . "/services/oauth2/authorize?response_type=code&client_id="
-        . $consumer_key . "&redirect_uri=" . urlencode( $this->redirect_uri );
+        . urlencode( $consumer_key ) . "&redirect_uri=" . urlencode( $this->redirect_uri )
+        . "&state=" . urlencode( wp_create_nonce( self::OAUTH_STATE_ACTION ) );
     }
 
     /**
@@ -177,6 +215,21 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
         '\\\\', '\?', '\&', '\|', '\!', '\{', '\}', '\[', '\]', '\(', '\)', '\^', '\~', '\*', '\:', '\"', '\\\'', '\+', '\-'
       );
       return str_replace( $characters, $replacement, $str );
+    }
+
+    /**
+     * Return the value as a quoted SOQL string literal, escaping the
+     * characters SOQL treats specially inside quotes.
+     * @param string $str
+     * @return string
+     */
+    protected function soql_quote( string $str ) {
+      $escaped = str_replace(
+        array( "\\", "'", "\"", "\n", "\r", "\t", "\x08", "\f" ),
+        array( "\\\\", "\\'", "\\\"", "\\n", "\\r", "\\t", "\\b", "\\f" ),
+        $str
+      );
+      return "'" . $escaped . "'";
     }
 
     /**

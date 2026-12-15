@@ -56,8 +56,8 @@ if ( !class_exists( "NWSI_Admin_Notice" ) ) {
     */
     private function display_admin_notice( $status, $type ) {
       ?>
-      <div class="notice notice-<?php echo $type; ?> is-dismissible">
-        <p><?php _e( $status, "woocommerce-integration-nwsi" ); ?></p>
+      <div class="notice notice-<?php echo esc_attr( $type ); ?> is-dismissible">
+        <p><?php echo esc_html__( $status, "woocommerce-integration-nwsi" ); ?></p>
       </div>
       <?php
     }
@@ -109,6 +109,13 @@ if ( !class_exists( "NWSI_Admin_Notice" ) ) {
     */
     public function display_instance_url_error() {
       $this->display_admin_notice( "Instance URL missing from response, please try again!", "error" );
+    }
+
+    /**
+    * Admin notice HTML for a login URL that is not a Salesforce address
+    */
+    public function display_login_url_error() {
+      $this->display_admin_notice( "Login URL must be an https Salesforce address, such as https://login.salesforce.com. It was not saved.", "error" );
     }
 
     /**

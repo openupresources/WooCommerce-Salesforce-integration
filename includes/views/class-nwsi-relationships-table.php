@@ -93,17 +93,15 @@ if ( !class_exists( "NWSI_Relationships_Table" ) ) {
       }
 
       // security check!
-      if ( isset( $_POST["_wpnonce"] ) && !empty( $_POST["_wpnonce"] ) ) {
-        $nonce = filter_input( INPUT_POST, "_wpnonce", FILTER_SANITIZE_STRING );
-        if ( !wp_verify_nonce( $nonce, "woocommerce-settings" ) ) {
-          return;
-        }
+      $nonce = isset( $_POST["_wpnonce"] ) ? sanitize_text_field( wp_unslash( $_POST["_wpnonce"] ) ) : "";
+      if ( !wp_verify_nonce( $nonce, "woocommerce-settings" ) || !current_user_can( "manage_woocommerce" ) ) {
+        return;
       }
 
       require_once ( NWSI_DIR_PATH . "includes/controllers/core/class-nwsi-db.php" );
       $db = new NWSI_DB();
 
-      $bulk = $_POST["bulk"];
+      $bulk = array_map( "absint", (array) $_POST["bulk"] );
       switch( $this->current_action() ) {
         case "delete":
           $db->delete_relationships_by_id( $bulk );
@@ -131,7 +129,7 @@ if ( !class_exists( "NWSI_Relationships_Table" ) ) {
      */
     protected function column_cb( $item ) {
       return sprintf(
-        '<input type="checkbox" name="bulk[]" value="%s" />', $item["id"]
+        '<input type="checkbox" name="bulk[]" value="%s" />', esc_attr( $item["id"] )
       );
     }
 

@@ -70,18 +70,24 @@ if ( !class_exists( "NWSI_Settings" ) ) {
      * Process GET and POST requests.
      */
     private function process_requests() {
+      // WooCommerce constructs integrations on every request, so only act on
+      // requests to this plugin's settings section from a shop manager.
+      if ( !$this->is_settings_request() ) {
+        return;
+      }
+
       if ( !array_key_exists( "rel", $_GET ) ) {
-        
-        if ( !empty( $_POST["save"] ) ) {
+
+        if ( !empty( $_POST["save"] ) && $this->is_valid_settings_nonce() ) {
 
           if ( array_key_exists( "woocommerce_nwsi_consumer_secret", $_POST )
             && array_key_exists( "woocommerce_nwsi_consumer_key", $_POST ) ) {
 
-            $this->update_additional_settings($_POST);
-            
+            $this->update_additional_settings( wp_unslash( $_POST ) );
+
             $redirect_uri = $this->sf->redirect_to_salesforce(
-              $_POST["woocommerce_nwsi_consumer_key"],
-              $_POST["woocommerce_nwsi_consumer_secret"]
+              sanitize_text_field( wp_unslash( $_POST["woocommerce_nwsi_consumer_key"] ) ),
+              sanitize_text_field( wp_unslash( $_POST["woocommerce_nwsi_consumer_secret"] ) )
             );
 
             if ( !empty( $redirect_uri ) ) {
@@ -92,7 +98,11 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         }
 
         if ( array_key_exists( "code", $_GET ) && !empty( $_GET["code"] ) ) {
-          $redirect_uri = $this->obtain_access_token( $_GET["code"] );
+          $state = isset( $_GET["state"] ) ? sanitize_text_field( wp_unslash( $_GET["state"] ) ) : "";
+          if ( !wp_verify_nonce( $state, NWSI_Salesforce_Token_Manager::OAUTH_STATE_ACTION ) ) {
+            wp_die( esc_html__( "Salesforce authorization could not be verified, please try again.", "woocommerce-integration-nwsi" ), 403 );
+          }
+          $redirect_uri = $this->obtain_access_token( sanitize_text_field( wp_unslash( $_GET["code"] ) ) );
           header( "Location: " . $redirect_uri );
         }
 
@@ -108,15 +118,61 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         }
 
         add_action( "woocommerce_update_options_integration_" . $this->id, array( $this, "process_admin_options" ) );
-      } else if ( !empty( $_GET["rel"] ) && !empty( $_POST ) ) {
+      } else if ( !empty( $_GET["rel"] ) && !empty( $_POST ) && $this->is_valid_settings_nonce() ) {
 
-        $status = $this->manage_relationship_process( $_GET["rel"] );
-        $redirect_uri = admin_url("admin.php", "https")
-          . "?page=" . $_GET["page"] . "&tab=" . $_GET["tab"]
-          . "&section=" . $_GET["section"] . "&status=" . $status;
+        $status = $this->manage_relationship_process( sanitize_key( $_GET["rel"] ) );
+        $redirect_uri = add_query_arg( "status", $status, $this->get_settings_url() );
 
         header( "Location: " . $redirect_uri );
       }
+    }
+
+    /**
+     * Return true if the current request is for this plugin's settings section
+     * and the user may manage WooCommerce.
+     *
+     * @return boolean
+     */
+    private function is_settings_request() {
+      return is_admin()
+        && isset( $_GET["page"], $_GET["tab"], $_GET["section"] )
+        && $_GET["page"] === "wc-settings"
+        && $_GET["tab"] === "integration"
+        && $_GET["section"] === $this->id
+        && current_user_can( "manage_woocommerce" );
+    }
+
+    /**
+     * Return true if the request carries the WooCommerce settings form nonce.
+     *
+     * @return boolean
+     */
+    private function is_valid_settings_nonce() {
+      $nonce = isset( $_POST["_wpnonce"] ) ? sanitize_text_field( wp_unslash( $_POST["_wpnonce"] ) ) : "";
+      return (bool) wp_verify_nonce( $nonce, "woocommerce-settings" );
+    }
+
+    /**
+     * Return a Salesforce API name (object or field) with anything other than
+     * letters, digits and underscores removed. Case is preserved.
+     *
+     * @param string $name
+     * @return string
+     */
+    private function sanitize_sf_name( $name ) {
+      return preg_replace( "/[^A-Za-z0-9_]/", "", (string) $name );
+    }
+
+    /**
+     * Return the URL of this plugin's settings section.
+     *
+     * @return string
+     */
+    private function get_settings_url() {
+      return add_query_arg(
+        array( "page" => "wc-settings", "tab" => "integration", "section" => $this->id ),
+        admin_url( "admin.php", "https" )
+      );
     }
 
     /**
@@ -128,23 +184,22 @@ if ( !class_exists( "NWSI_Settings" ) ) {
       // update automatic order sync option
       if ( empty( $data["automatic_order_sync"] ) ) {
         write_log ( 'Switching off woocommerce_nwsi_automatic_order_sync');
-        write_log ( $data );
 
         update_option( "woocommerce_nwsi_automatic_order_sync", "0" );
       } else {
         write_log ( 'Switching ON woocommerce_nwsi_automatic_order_sync');
-        write_log ( $data );
 
         update_option( "woocommerce_nwsi_automatic_order_sync", "1" );
       }
       // update login url
       if ( !empty( $data["woocommerce_nwsi_login_url"] ) ) {
-        $login_url = $data["woocommerce_nwsi_login_url"];
-        if ( substr( $login_url, -1 ) === "/" ) {
-          $login_url = esc_attr__( rtrim( trim( $login_url ), "/" ) );
+        $login_url = rtrim( trim( $data["woocommerce_nwsi_login_url"] ), "/" );
+        if ( NWSI_Salesforce_Token_Manager::is_salesforce_url( $login_url ) ) {
+          $this->sf->set_login_uri( $login_url );
+          update_option( "woocommerce_nwsi_login_url", $login_url );
+        } else {
+          add_action( "admin_notices", array( $this->admin_notice, "display_login_url_error" ) );
         }
-        $this->sf->set_login_uri( $login_url );
-        update_option( "woocommerce_nwsi_login_url", $login_url );
       }
     }
 
@@ -158,14 +213,20 @@ if ( !class_exists( "NWSI_Settings" ) ) {
       $status = "";
 
       if ( $rel_type == "new" ) {
-        $response = $this->db->save_new_relationship( $_GET["from"], $_GET["from_label"], $_GET["to"], $_GET["to_label"], $_POST );
+        $response = $this->db->save_new_relationship(
+          sanitize_text_field( wp_unslash( $_GET["from"] ?? "" ) ),
+          sanitize_text_field( wp_unslash( $_GET["from_label"] ?? "" ) ),
+          $this->sanitize_sf_name( wp_unslash( $_GET["to"] ?? "" ) ),
+          sanitize_text_field( wp_unslash( $_GET["to_label"] ?? "" ) ),
+          wp_unslash( $_POST )
+        );
         if ( $response ) {
           $status = "rel_new_success";
         } else {
           $status = "rel_new_fail";
         }
       } else if ( $rel_type == "existing" ) {
-        $response = $this->db->update_relationship( $_GET["key"], $_POST );
+        $response = $this->db->update_relationship( sanitize_key( $_GET["key"] ?? "" ), wp_unslash( $_POST ) );
         if ( $response ) {
           $status = "rel_edit_success";
         } else {
@@ -184,12 +245,10 @@ if ( !class_exists( "NWSI_Settings" ) ) {
     private function obtain_access_token( $code ) {
       $status = $this->sf->get_access_token( $code );
 
-      $redirect_uri = admin_url( "admin.php", "https" )
-        . "?page=" . $_GET["page"] . "&tab=" . $_GET["tab"]
-        . "&section=" . $_GET["section"]
-        . "&status=" . $status . "&source=access_token";
-
-      return $redirect_uri;
+      return add_query_arg(
+        array( "status" => $status, "source" => "access_token" ),
+        $this->get_settings_url()
+      );
     }
 
     /**
@@ -209,7 +268,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
               <select id="nwsi-rel-to-sf">
                 <?php foreach( $sf_objects["sobjects"] as $sf_object ): ?>
                   <?php if( !$sf_object["deprecatedAndHidden"] && $sf_object["createable"] && $sf_object["updateable"] && $sf_object["deletable"] ): ?>
-                    <option value="<?php echo $sf_object["name"]; ?>"><?php echo $sf_object["label"] . " (" . $sf_object["keyPrefix"] . ")"; ?></option>
+                    <option value="<?php echo esc_attr( $sf_object["name"] ); ?>"><?php echo esc_html( $sf_object["label"] . " (" . $sf_object["keyPrefix"] . ")" ); ?></option>
                   <?php endif; ?>
                 <?php endforeach; ?>
               </select>
@@ -289,10 +348,8 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           $temp["date-created"] = date( $date_time_format, strtotime( $relationship->date_created ) );
           $temp["date-updated"] = date( $date_time_format, strtotime( $relationship->date_updated ) );
           $temp["active"]       = ( intval( $relationship->active ) == 1 ) ? "Yes" : ((intval( $relationship->active ) == 2) ? "Read-only" : "No" );
-          $temp["relationship"] = "<a href='" . admin_url("admin.php", "https")
-          . "?page=wc-settings&tab=integration&section=nwsi"
-          . "&rel=existing&key=" . $relationship->hash_key . "'>" . "<b>"
-          . $relationship->to_object_label . " - " . $relationship->from_object_label . "</b> </a>";
+          $temp["relationship"] = "<a href='" . esc_url( add_query_arg( array( "rel" => "existing", "key" => $relationship->hash_key ), $this->get_settings_url() ) ) . "'>" . "<b>"
+          . esc_html( $relationship->to_object_label . " - " . $relationship->from_object_label ) . "</b> </a>";
 
           array_push( $data, $temp );
         }
@@ -320,18 +377,21 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           // form for new relationship
           if ( array_key_exists( "from_label", $_GET ) && !empty( $_GET["from_label"] ) &&
               array_key_exists( "to_label", $_GET ) && !empty( $_GET["to_label"] ) ) {
-            $from_label = $_GET["from_label"];
-            $to_label   = $_GET["to_label"];
+            $from_label = sanitize_text_field( wp_unslash( $_GET["from_label"] ) );
+            $to_label   = sanitize_text_field( wp_unslash( $_GET["to_label"] ) );
           } else {
-            $from_label = $_GET["from"];
-            $to_label   = $_GET["to"];
+            $from_label = sanitize_text_field( wp_unslash( $_GET["from"] ) );
+            $to_label   = sanitize_text_field( wp_unslash( $_GET["to"] ) );
           }
 
-          $this->relationship_form->display_blank( $_GET["from"], $from_label, $_GET["to"], $to_label );
+          $this->relationship_form->display_blank(
+            sanitize_text_field( wp_unslash( $_GET["from"] ) ), $from_label,
+            $this->sanitize_sf_name( wp_unslash( $_GET["to"] ) ), $to_label
+          );
 
         } else if ( array_key_exists( "key", $_GET ) && !empty( $_GET["key"] ) ) {
           // form for already existing relationship
-          $this->relationship_form->display_existing( $this->db->get_relationship_by_key( $_GET["key"] ) );
+          $this->relationship_form->display_existing( $this->db->get_relationship_by_key( sanitize_key( $_GET["key"] ) ) );
         }
 
       } else {
@@ -365,7 +425,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           <td class="forminp">
             <fieldset>
               <legend class="screen-reader-text"><span><?php _e( "Login URL", "woocommerce-integration-nwsi" ); ?></span></legend>
-              <input class="input-text regular-input" id="woocommerce_nwsi_login_url" name="woocommerce_nwsi_login_url" type="text" value="<?php echo $login_url; ?>" >
+              <input class="input-text regular-input" id="woocommerce_nwsi_login_url" name="woocommerce_nwsi_login_url" type="text" value="<?php echo esc_attr( $login_url ); ?>" >
             </fieldset>
           </td>
         </tr>
@@ -376,7 +436,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           <td class="forminp">
             <fieldset>
               <legend class="screen-reader-text"><span><?php _e( "Callback URL", "woocommerce-integration-nwsi" ); ?></span></legend>
-              <input class="input-text regular-input" id="woocommerce_nwsi_callback_url" type="text" disabled value="<?php echo admin_url(esc_attr__("admin.php?page=wc-settings&tab=integration&section=nwsi"), "https"); ?>" >
+              <input class="input-text regular-input" id="woocommerce_nwsi_callback_url" type="text" disabled value="<?php echo esc_attr( $this->get_settings_url() ); ?>" >
             </fieldset>
           </td>
         </tr>
