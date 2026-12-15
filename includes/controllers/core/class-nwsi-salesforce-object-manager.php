@@ -112,30 +112,6 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
       return $response;
     }
 
-
-    public function get_payments_for_sf_user( string $sf_user_id ) {
-      $response = array();
-      //$sf_response = $this->get_objects("Id, Payments.Id, Payments.Date, Payments.Amount, Gift_Aid__c", "Opportunity", array("npsp__Primary_Contact__c" => $sf_user_id));
-      $query = 'SELECT Id, CloseDate, RecordTypeId, Gift_Aid__c, Amount, '
-      . '('
-      . 'SELECT Id, npsp__Amount__c, npsp__Percent__c, npsp__General_Accounting_Unit__r.Name'
-      . ' FROM npsp__Allocations__r'
-      . '), '
-      . '('
-      . 'SELECT Id, npe01__Payment_Amount__c, npe01__Payment_Date__c, npe01__Payment_Method__c'
-      . ' FROM npe01__OppPayment__r'
-      . ')'
-      . ' FROM Opportunity'
-      . " WHERE npsp__Primary_Contact__c = '" . $sf_user_id . "'";
-
-      $sf_response = $this->run_query($query);
-
-      if ( isset( $sf_response["done"] ) && $sf_response["done"] ) {
-        $response = $sf_response["records"];
-      }
-      return $response;
-    }
-
     /**
      * Return object's ID that has provided values.
      *

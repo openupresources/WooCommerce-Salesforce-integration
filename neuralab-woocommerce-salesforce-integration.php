@@ -1,15 +1,15 @@
 <?php
 /**
-* Plugin Name: Hujjat WooCommerce SalesForce Integration
-* Plugin URI: https://github.com/ksimc/WooCommerce-Salesforce-integration
+* Plugin Name: Open Up WooCommerce SalesForce Integration
+* Plugin URI: https://github.com/openupresources/WooCommerce-Salesforce-integration
 * Description: Syncing engine for all sort of datasets and configurations.
 * Version: 0.9.3
-* Author: Ali Panju (forked from Neuralab)
-* Author URI: https://neuralab.net
-* Developer: ali@panju.com
+* Author: Open Up Resources (forked from Neuralab)
+* Author URI: https://openupresources.org
+* Developer: dan.blaker@openup.org
 * Text Domain: woocommerce-integration-nwsi
 *
-* WC requires at least: 3.3
+* WC requires at least: 4.0
 * WC tested up to: 3.3.4
 *
 * License: MIT
@@ -43,7 +43,7 @@ if ( !function_exists( "nwsi_admin_notice_missing_woocommerce" ) ) {
     if( $current_screen->parent_base === "plugins" ) {
       ?>
       <div class="notice notice-error">
-        <p><?php _e( "Please install and activate <a href='https://woocommerce.com/' target='_blank'>WooCommerce</a> before activating the Neuralab WooCommerce SalesForce Integration plugin!", "woocommerce-integration-nwsi" ); ?></p>
+        <p><?php _e( "Please install and activate <a href='https://woocommerce.com/' target='_blank'>WooCommerce</a> before activating the Open Up WooCommerce SalesForce Integration plugin!", "woocommerce-integration-nwsi" ); ?></p>
       </div>
       <?php
     }
@@ -77,11 +77,6 @@ if ( nwsi_is_woocommerce_active() ) {
       private $worker;
 
       /**
-       * @var HUJJAT_Account_Async_Worker
-       */
-      private $hujjat_account_async_worker;
-
-      /**
        * Class constructor, initialize essential classes and hooks.
        */
       protected function __construct() {
@@ -89,7 +84,6 @@ if ( nwsi_is_woocommerce_active() ) {
 
         require_once( "includes/controllers/core/class-nwsi-salesforce-object-manager.php" );
         require_once( "includes/controllers/core/class-nwsi-salesforce-worker.php" );
-        require_once( "includes/controllers/hujjat/class-hujjat-account-async-worker.php");
         require_once( "includes/controllers/utilites/class-nwsi-utility.php" );
         require_once( "includes/views/class-nwsi-settings.php" );
 
@@ -111,8 +105,7 @@ if ( nwsi_is_woocommerce_active() ) {
         // add_action( "woocommerce_checkout_order_processed", array( $this, "process_order" ), 10, 1 );
         //add_action( "woocommerce_thankyou", array( $this, "process_order" ), 90, 1 );
         add_action( "woocommerce_payment_complete", array( $this, "process_order" ), 90, 1 );
-
-        $this->hujjat_account_async_worker = new HUJJAT_Account_Async_Worker();
+        add_action( NWSI_Salesforce_Worker::ORDER_SYNC_HOOK, array( $this->worker, "handle_order" ), 10, 1 );
       }
 
       /** 
@@ -144,12 +137,6 @@ if ( nwsi_is_woocommerce_active() ) {
         if ( !empty( get_option( "woocommerce_nwsi_automatic_order_sync" ) ) ) {
           $this->worker->process_order( $order_id );
         }
-      }
-
-      public function get_sf_payments_for_user( $user_id ) {
-        // could do user type check here?
-        // returns payment list/array to be rendered by the view
-        return $this->worker->get_sf_payments_for_user($user_id);
       }
 
       public function should_include_order_keys_from_database() {
