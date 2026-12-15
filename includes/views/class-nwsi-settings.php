@@ -163,12 +163,10 @@ if ( !class_exists( "NWSI_Settings" ) ) {
       // update automatic order sync option
       if ( empty( $data["automatic_order_sync"] ) ) {
         write_log ( 'Switching off woocommerce_nwsi_automatic_order_sync');
-        write_log ( $data );
 
         update_option( "woocommerce_nwsi_automatic_order_sync", "0" );
       } else {
         write_log ( 'Switching ON woocommerce_nwsi_automatic_order_sync');
-        write_log ( $data );
 
         update_option( "woocommerce_nwsi_automatic_order_sync", "1" );
       }
