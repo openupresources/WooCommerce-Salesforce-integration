@@ -78,7 +78,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
 
       if ( !array_key_exists( "rel", $_GET ) ) {
 
-        if ( !empty( $_POST["save"] ) ) {
+        if ( !empty( $_POST["save"] ) && $this->is_valid_settings_nonce() ) {
 
           if ( array_key_exists( "woocommerce_nwsi_consumer_secret", $_POST )
             && array_key_exists( "woocommerce_nwsi_consumer_key", $_POST ) ) {
@@ -114,7 +114,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         }
 
         add_action( "woocommerce_update_options_integration_" . $this->id, array( $this, "process_admin_options" ) );
-      } else if ( !empty( $_GET["rel"] ) && !empty( $_POST ) ) {
+      } else if ( !empty( $_GET["rel"] ) && !empty( $_POST ) && $this->is_valid_settings_nonce() ) {
 
         $status = $this->manage_relationship_process( $_GET["rel"] );
         $redirect_uri = admin_url("admin.php", "https")
@@ -138,6 +138,16 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         && $_GET["tab"] === "integration"
         && $_GET["section"] === $this->id
         && current_user_can( "manage_woocommerce" );
+    }
+
+    /**
+     * Return true if the request carries the WooCommerce settings form nonce.
+     *
+     * @return boolean
+     */
+    private function is_valid_settings_nonce() {
+      $nonce = isset( $_POST["_wpnonce"] ) ? sanitize_text_field( wp_unslash( $_POST["_wpnonce"] ) ) : "";
+      return (bool) wp_verify_nonce( $nonce, "woocommerce-settings" );
     }
 
     /**
