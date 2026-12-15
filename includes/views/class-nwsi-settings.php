@@ -98,6 +98,10 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         }
 
         if ( array_key_exists( "code", $_GET ) && !empty( $_GET["code"] ) ) {
+          $state = isset( $_GET["state"] ) ? sanitize_text_field( wp_unslash( $_GET["state"] ) ) : "";
+          if ( !wp_verify_nonce( $state, NWSI_Salesforce_Token_Manager::OAUTH_STATE_ACTION ) ) {
+            wp_die( esc_html__( "Salesforce authorization could not be verified, please try again.", "woocommerce-integration-nwsi" ), 403 );
+          }
           $redirect_uri = $this->obtain_access_token( $_GET["code"] );
           header( "Location: " . $redirect_uri );
         }

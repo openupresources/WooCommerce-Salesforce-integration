@@ -9,6 +9,11 @@ if ( !class_exists( "NWSI_Salesforce" ) ) {
 if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
   class NWSI_Salesforce_Token_Manager extends NWSI_Salesforce {
 
+    /**
+     * Nonce action passed through the OAuth flow as the state parameter.
+     */
+    const OAUTH_STATE_ACTION = "nwsi_salesforce_oauth";
+
     protected $refresh_token;
     protected $instance_url;
     protected $consumer_key;
@@ -77,10 +82,10 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
     public function get_access_token( $code ) {
       $url = $this->login_uri . "/services/oauth2/token";
 
-      $params = "code=" . $code
+      $params = "code=" . urlencode( $code )
       . "&grant_type=authorization_code"
-      . "&client_id=" . $this->consumer_key
-      . "&client_secret=" . $this->consumer_secret
+      . "&client_id=" . urlencode( $this->consumer_key )
+      . "&client_secret=" . urlencode( $this->consumer_secret )
       . "&redirect_uri=" . urlencode( $this->redirect_uri );
 
       $response = $this->get_response( $url, false, "get", $params );
@@ -160,7 +165,8 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
     private function get_oauth_url( $consumer_key ) {
       return $this->login_uri
         . "/services/oauth2/authorize?response_type=code&client_id="
-        . $consumer_key . "&redirect_uri=" . urlencode( $this->redirect_uri );
+        . urlencode( $consumer_key ) . "&redirect_uri=" . urlencode( $this->redirect_uri )
+        . "&state=" . urlencode( wp_create_nonce( self::OAUTH_STATE_ACTION ) );
     }
 
     /**
