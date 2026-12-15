@@ -83,11 +83,11 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           if ( array_key_exists( "woocommerce_nwsi_consumer_secret", $_POST )
             && array_key_exists( "woocommerce_nwsi_consumer_key", $_POST ) ) {
 
-            $this->update_additional_settings($_POST);
-            
+            $this->update_additional_settings( wp_unslash( $_POST ) );
+
             $redirect_uri = $this->sf->redirect_to_salesforce(
-              $_POST["woocommerce_nwsi_consumer_key"],
-              $_POST["woocommerce_nwsi_consumer_secret"]
+              sanitize_text_field( wp_unslash( $_POST["woocommerce_nwsi_consumer_key"] ) ),
+              sanitize_text_field( wp_unslash( $_POST["woocommerce_nwsi_consumer_secret"] ) )
             );
 
             if ( !empty( $redirect_uri ) ) {
@@ -102,7 +102,7 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           if ( !wp_verify_nonce( $state, NWSI_Salesforce_Token_Manager::OAUTH_STATE_ACTION ) ) {
             wp_die( esc_html__( "Salesforce authorization could not be verified, please try again.", "woocommerce-integration-nwsi" ), 403 );
           }
-          $redirect_uri = $this->obtain_access_token( $_GET["code"] );
+          $redirect_uri = $this->obtain_access_token( sanitize_text_field( wp_unslash( $_GET["code"] ) ) );
           header( "Location: " . $redirect_uri );
         }
 
@@ -120,10 +120,8 @@ if ( !class_exists( "NWSI_Settings" ) ) {
         add_action( "woocommerce_update_options_integration_" . $this->id, array( $this, "process_admin_options" ) );
       } else if ( !empty( $_GET["rel"] ) && !empty( $_POST ) && $this->is_valid_settings_nonce() ) {
 
-        $status = $this->manage_relationship_process( $_GET["rel"] );
-        $redirect_uri = admin_url("admin.php", "https")
-          . "?page=" . $_GET["page"] . "&tab=" . $_GET["tab"]
-          . "&section=" . $_GET["section"] . "&status=" . $status;
+        $status = $this->manage_relationship_process( sanitize_key( $_GET["rel"] ) );
+        $redirect_uri = add_query_arg( "status", $status, $this->get_settings_url() );
 
         header( "Location: " . $redirect_uri );
       }
@@ -152,6 +150,29 @@ if ( !class_exists( "NWSI_Settings" ) ) {
     private function is_valid_settings_nonce() {
       $nonce = isset( $_POST["_wpnonce"] ) ? sanitize_text_field( wp_unslash( $_POST["_wpnonce"] ) ) : "";
       return (bool) wp_verify_nonce( $nonce, "woocommerce-settings" );
+    }
+
+    /**
+     * Return a Salesforce API name (object or field) with anything other than
+     * letters, digits and underscores removed. Case is preserved.
+     *
+     * @param string $name
+     * @return string
+     */
+    private function sanitize_sf_name( $name ) {
+      return preg_replace( "/[^A-Za-z0-9_]/", "", (string) $name );
+    }
+
+    /**
+     * Return the URL of this plugin's settings section.
+     *
+     * @return string
+     */
+    private function get_settings_url() {
+      return add_query_arg(
+        array( "page" => "wc-settings", "tab" => "integration", "section" => $this->id ),
+        admin_url( "admin.php", "https" )
+      );
     }
 
     /**
@@ -192,14 +213,20 @@ if ( !class_exists( "NWSI_Settings" ) ) {
       $status = "";
 
       if ( $rel_type == "new" ) {
-        $response = $this->db->save_new_relationship( $_GET["from"], $_GET["from_label"], $_GET["to"], $_GET["to_label"], $_POST );
+        $response = $this->db->save_new_relationship(
+          sanitize_text_field( wp_unslash( $_GET["from"] ?? "" ) ),
+          sanitize_text_field( wp_unslash( $_GET["from_label"] ?? "" ) ),
+          $this->sanitize_sf_name( wp_unslash( $_GET["to"] ?? "" ) ),
+          sanitize_text_field( wp_unslash( $_GET["to_label"] ?? "" ) ),
+          wp_unslash( $_POST )
+        );
         if ( $response ) {
           $status = "rel_new_success";
         } else {
           $status = "rel_new_fail";
         }
       } else if ( $rel_type == "existing" ) {
-        $response = $this->db->update_relationship( $_GET["key"], $_POST );
+        $response = $this->db->update_relationship( sanitize_key( $_GET["key"] ?? "" ), wp_unslash( $_POST ) );
         if ( $response ) {
           $status = "rel_edit_success";
         } else {
@@ -218,12 +245,10 @@ if ( !class_exists( "NWSI_Settings" ) ) {
     private function obtain_access_token( $code ) {
       $status = $this->sf->get_access_token( $code );
 
-      $redirect_uri = admin_url( "admin.php", "https" )
-        . "?page=" . $_GET["page"] . "&tab=" . $_GET["tab"]
-        . "&section=" . $_GET["section"]
-        . "&status=" . $status . "&source=access_token";
-
-      return $redirect_uri;
+      return add_query_arg(
+        array( "status" => $status, "source" => "access_token" ),
+        $this->get_settings_url()
+      );
     }
 
     /**
@@ -354,18 +379,21 @@ if ( !class_exists( "NWSI_Settings" ) ) {
           // form for new relationship
           if ( array_key_exists( "from_label", $_GET ) && !empty( $_GET["from_label"] ) &&
               array_key_exists( "to_label", $_GET ) && !empty( $_GET["to_label"] ) ) {
-            $from_label = $_GET["from_label"];
-            $to_label   = $_GET["to_label"];
+            $from_label = sanitize_text_field( wp_unslash( $_GET["from_label"] ) );
+            $to_label   = sanitize_text_field( wp_unslash( $_GET["to_label"] ) );
           } else {
-            $from_label = $_GET["from"];
-            $to_label   = $_GET["to"];
+            $from_label = sanitize_text_field( wp_unslash( $_GET["from"] ) );
+            $to_label   = sanitize_text_field( wp_unslash( $_GET["to"] ) );
           }
 
-          $this->relationship_form->display_blank( $_GET["from"], $from_label, $_GET["to"], $to_label );
+          $this->relationship_form->display_blank(
+            sanitize_text_field( wp_unslash( $_GET["from"] ) ), $from_label,
+            $this->sanitize_sf_name( wp_unslash( $_GET["to"] ) ), $to_label
+          );
 
         } else if ( array_key_exists( "key", $_GET ) && !empty( $_GET["key"] ) ) {
           // form for already existing relationship
-          $this->relationship_form->display_existing( $this->db->get_relationship_by_key( $_GET["key"] ) );
+          $this->relationship_form->display_existing( $this->db->get_relationship_by_key( sanitize_key( $_GET["key"] ) ) );
         }
 
       } else {
