@@ -99,7 +99,7 @@ if ( !class_exists( "NWSI_Salesforce_Token_Manager" ) ) {
       . "&client_secret=" . urlencode( $this->consumer_secret )
       . "&redirect_uri=" . urlencode( $this->redirect_uri );
 
-      $response = $this->get_response( $url, false, "get", $params );
+      $response = $this->get_response( $url, false, "post", $params );
 
       if ( !isset( $response["access_token"] ) || empty( $response["access_token"] ) ) {
         return "access_token_error";
