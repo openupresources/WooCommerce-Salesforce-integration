@@ -20,7 +20,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
      */
     private $api_version = "v37.0";
 
-    public function get_existing_object( string $name, array $values, array $unique_sf_fields = array(), bool $no_error_handling = false ) {
+    public function get_existing_object( string $name, array $values, array $unique_sf_fields = array(), bool $no_error_handling = false, array $field_types = array() ) {
       $response["success"] = true;
       // check if object with given unique_sf_field values exists
       if ( !empty( $unique_sf_fields ) ) {
@@ -32,7 +32,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
         }
 
         if ( !empty( $get_values ) ) {
-          $get_object_response = $this->get_object( $name, $get_values );
+          $get_object_response = $this->get_object( $name, $get_values, $field_types );
           // if object with the same values of unique field/s exists, return its ID
           if ( $get_object_response["success"] ) {
             return $get_object_response;
@@ -51,9 +51,10 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
      * @param  array   $values
      * @param  array   $unique_sf_fields    Defaults to empty array.
      * @param  boolean $no_error_handling   Defaults to false.
+     * @param  array   $field_types         Salesforce field type by field name. Defaults to empty array.
      * @return array
      */
-    public function create_object( string $name, array $values, array $unique_sf_fields = array(), bool $no_error_handling = false ) {
+    public function create_object( string $name, array $values, array $unique_sf_fields = array(), bool $no_error_handling = false, array $field_types = array() ) {
       // check if object with given unique_sf_field values exists
       if ( !empty( $unique_sf_fields ) ) {
         $get_values = array();
@@ -64,7 +65,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
         }
 
         if ( !empty( $get_values ) ) {
-          $get_object_response = $this->get_object( $name, $get_values );
+          $get_object_response = $this->get_object( $name, $get_values, $field_types );
           // if object with the same values of unique field/s exists, return his ID
           if ( $get_object_response["success"] ) {
             // if an order exists, delete order's items so they can be added after
@@ -86,13 +87,21 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
         if ( $error_response == "solved" ) {
           $sf_response = $this->get_response( $url, true, "post", json_encode( $values ), "application/json" );
         } else if ( $error_response == "duplicate value" ) {
-          $object_val = $this->get_object( $name, $values );
+          $object_val = $this->get_object( $name, $values, $field_types );
+          if ( !$object_val["success"] ) {
+            // report why the create failed, not only why the lookup failed
+            $create_error = $this->set_response_error_message( $sf_response );
+            $object_val["error_message"] = $create_error["error_message"]
+              . " | Lookup for an existing record also failed: "
+              . $object_val["error_code"] . ": " . $object_val["error_message"];
+            $object_val["error_code"] = $create_error["error_code"];
+          }
           return $object_val;
         } else if ( $error_response == "no standard price" ) {
           $standard_price_book_id = $this->get_standard_price_book_id();
 
           $values["Pricebook2Id"] = $standard_price_book_id;
-          return $this->create_object( $name, $values, $unique_sf_fields, true );
+          return $this->create_object( $name, $values, $unique_sf_fields, true, $field_types );
         } else if ( $error_response == "failed" ) {
           // do nothing, for now...
         }
@@ -117,10 +126,11 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
      *
      * @param  string  $name
      * @param  array   $values
+     * @param  array   $field_types   Salesforce field type by field name.
      * @return array
      */
-    private function get_object( string $name, array $values ) {
-      $sf_response = $this->get_objects("Id", $name, $values);
+    private function get_object( string $name, array $values, array $field_types = array() ) {
+      $sf_response = $this->get_objects("Id", $name, $values, $field_types);
       $response = array();
 
       if ( isset( $sf_response["done"] ) && $sf_response["done"] && count( $sf_response["records"] ) > 0 ) {
@@ -133,7 +143,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
       return $response;
     }
 
-    private function get_objects(string $columns, string $name, array $values ) {
+    private function get_objects(string $columns, string $name, array $values, array $field_types = array() ) {
       $query = "SELECT " . $columns . " FROM " . $name . " WHERE ";
 
       $where_query_part = "";
@@ -153,11 +163,8 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
           $where_query_part .= " AND ";
         }
 
-        if ( is_numeric( $val ) ) {
-          $where_query_part .= $key . "=" . $val;
-        } else {
-          $where_query_part .= $key . "=" . $this->soql_quote( (string) $val );
-        }
+        $type = isset( $field_types[ $key ] ) ? $field_types[ $key ] : "";
+        $where_query_part .= $key . "=" . $this->soql_value( $val, $type );
       }
       $query .= $where_query_part;
 
@@ -165,6 +172,25 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
       // $sf_response = $this->get_response( $url );
       $sf_response = $this->run_query($query);
       return $sf_response;
+    }
+
+    /**
+     * Return the value formatted for a SOQL filter on a field of the given
+     * Salesforce type. Numbers and dates go unquoted; everything else,
+     * including fields of unknown type, is quoted as a string.
+     *
+     * @param  mixed   $val
+     * @param  string  $type
+     * @return string
+     */
+    private function soql_value( $val, string $type ) {
+      if ( in_array( $type, array( "double", "currency", "int", "number", "percent" ), true ) && is_numeric( $val ) ) {
+        return (string) ( $val + 0 );
+      }
+      if ( $type === "date" && preg_match( "/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/", (string) $val ) ) {
+        return (string) $val;
+      }
+      return $this->soql_quote( (string) $val );
     }
 
     private function run_query($query) {
