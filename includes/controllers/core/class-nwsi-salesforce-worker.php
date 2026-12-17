@@ -82,7 +82,8 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
                 json_decode( $relationship->unique_sf_fields ), 
                 $response_ids,
                 null,
-                intval($relationship->active) === 2               // is read only
+                intval($relationship->active) === 2,              // is read only
+                $this->get_field_types( $connections )
               );
 
               if ( intval($relationship->active) === 1 && !$response["success"] ) {
@@ -101,7 +102,8 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
 
               if ( !empty( $values ) ) {
                 $response = $this->send_to_salesforce( $relationship->to_object, $values,
-                json_decode( $relationship->unique_sf_fields ), $response_ids, $i, intval($relationship->active) === 2 );
+                json_decode( $relationship->unique_sf_fields ), $response_ids, $i, intval($relationship->active) === 2,
+                $this->get_field_types( $connections ) );
 
                 if ( intval($relationship->active) === 1 && !$response["success"] ) {
                   $is_success = false;
@@ -126,7 +128,8 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
 
                 if ( !empty( $values ) ) {
                   $response = $this->send_to_salesforce( $relationship->to_object, $values,
-                  json_decode( $relationship->unique_sf_fields ), $response_ids, $i, intval($relationship->active) === 2 );
+                  json_decode( $relationship->unique_sf_fields ), $response_ids, $i, intval($relationship->active) === 2,
+                  $this->get_field_types( $connections ) );
 
                   if ( intval($relationship->active) === 1 && !$response["success"] ) {
                     $is_success = false;
@@ -188,15 +191,17 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
     * @param array   $unique_sf_fields
     * @param array   $response_ids (reference)
     * @param int     $id_index - in case we've multiple sf objects of the same type
+    * @param boolean $is_read_only
+    * @param array   $field_types - Salesforce field type by field name
     * @return array - [success, error_message]
     */
-    private function send_to_salesforce( $to_object, $values, $unique_sf_fields, &$response_ids, $id_index = null, $is_read_only = false ) {
+    private function send_to_salesforce( $to_object, $values, $unique_sf_fields, &$response_ids, $id_index = null, $is_read_only = false, $field_types = array() ) {
       $response = array();
 
       if ($is_read_only) {
-        $sf_response = $this->sf->get_existing_object( $to_object, $values, $unique_sf_fields );
+        $sf_response = $this->sf->get_existing_object( $to_object, $values, $unique_sf_fields, false, $field_types );
       } else {
-        $sf_response = $this->sf->create_object( $to_object, $values, $unique_sf_fields );
+        $sf_response = $this->sf->create_object( $to_object, $values, $unique_sf_fields, false, $field_types );
       }
 
       // obtain SF response ID if any
@@ -210,7 +215,10 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
             $response_ids[ $to_object ] = $sf_response["id"];
             // echo $to_object . ": " . $response_ids[ $to_object ] . "\n";
           }
-        } else {
+        } else if ( !array_key_exists( $to_object, $response_ids ) || is_array( $response_ids[ $to_object ] ) ) {
+          // keep a single ID already stored for this object (e.g. a parent record
+          // that per-item records look up): indexing into that string would
+          // overwrite one of its characters instead of adding to a list
           $response_ids[ $to_object ][ $id_index ] = $sf_response["id"];
           // echo $to_object . ", " . $id_index . ": " . $response_ids[ $to_object ][ $id_index ] . "\n";
         }
@@ -220,6 +228,21 @@ if ( !class_exists( "NWSI_Salesforce_Worker" ) ) {
       }
 
       return $response;
+    }
+
+    /**
+     * Return the Salesforce field type of each connection, keyed by field name
+     * @param array $connections
+     * @return array
+     */
+    private function get_field_types( $connections ) {
+      $field_types = array();
+      foreach( $connections as $connection ) {
+        if ( isset( $connection->type ) ) {
+          $field_types[ $connection->to ] = $connection->type;
+        }
+      }
+      return $field_types;
     }
 
     /**
