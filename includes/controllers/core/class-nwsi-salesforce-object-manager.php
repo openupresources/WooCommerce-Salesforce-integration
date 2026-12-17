@@ -87,16 +87,15 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
         if ( $error_response == "solved" ) {
           $sf_response = $this->get_response( $url, true, "post", json_encode( $values ), "application/json" );
         } else if ( $error_response == "duplicate value" ) {
-          $object_val = $this->get_object( $name, $values, $field_types );
-          if ( !$object_val["success"] ) {
-            // report why the create failed, not only why the lookup failed
-            $create_error = $this->set_response_error_message( $sf_response );
-            $object_val["error_message"] = $create_error["error_message"]
-              . " | Lookup for an existing record also failed: "
-              . $object_val["error_code"] . ": " . $object_val["error_message"];
-            $object_val["error_code"] = $create_error["error_code"];
+          // use the record that already holds the unique value, as when the
+          // unique field lookup above finds one; otherwise report the error
+          $existing_id = $this->get_duplicate_record_id( $sf_response );
+          if ( !empty( $existing_id ) ) {
+            if ( $name === "Order" ) {
+              $this->delete_orders_items( $existing_id );
+            }
+            return array( "success" => true, "id" => $existing_id );
           }
-          return $object_val;
         } else if ( $error_response == "no standard price" ) {
           $standard_price_book_id = $this->get_standard_price_book_id();
 
@@ -362,8 +361,7 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
           } else {
             return "failed";
           }
-        } else if ( $response[0]["errorCode"] == "DUPLICATE_VALUE" ||
-            $response[0]["errorCode"] == "FIELD_INTEGRITY_EXCEPTION" )  {
+        } else if ( $response[0]["errorCode"] == "DUPLICATE_VALUE" ) {
           return "duplicate value";
         } else if ( $response[0]["errorCode"] == "STANDARD_PRICE_NOT_DEFINED" ) {
           return "no standard price";
@@ -373,6 +371,23 @@ if ( !class_exists( "NWSI_Salesforce_Object_Manager" ) ) {
       }
 
       return "none";
+    }
+
+    /**
+     * Return the ID of the existing record named in a DUPLICATE_VALUE error,
+     * e.g. "duplicate value found: Key__c duplicates value on record with id: a0O...".
+     * Salesforce writes "<unknown>" when the user can't see that record.
+     * @param array $response
+     * @return string - empty if no ID found
+     */
+    private function get_duplicate_record_id( $response ) {
+      if ( empty( $response[0]["message"] ) || !is_string( $response[0]["message"] ) ) {
+        return "";
+      }
+      if ( preg_match( "/record with id: ([A-Za-z0-9]{15}(?:[A-Za-z0-9]{3})?)\\b/", $response[0]["message"], $matches ) ) {
+        return $matches[1];
+      }
+      return "";
     }
 
     /**
